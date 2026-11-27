@@ -12,23 +12,33 @@ import AnatomyScene from './scene';
 import {translateAnatomyName} from './translations';
 import {DEFAULT_VISIBLE,SYSTEMS,EXPLANATIONS,explanation,type Atlas,type Concept,type SceneState,type SystemId,type View} from './anatomy';
 
-const initial:SceneState={explode:0,visible:DEFAULT_VISIBLE,selected:[],isolate:false,view:'three-quarter',rotate:false,reset:0};
+const initial:SceneState={
+ explode:0,
+ visible:DEFAULT_VISIBLE,
+ selected:[],
+ isolate:false,
+ view:'three-quarter',
+ rotate:false,
+ reset:0
+};
 
 export default function Home(){
+
  const detailTitle=useRef<HTMLHeadingElement>(null);
 
- const [atlas,setAtlas]=useState<Atlas|null>(null),
- [state,setState]=useState(initial),
- [progress,setProgress]=useState(0),
- [error,setError]=useState(''),
- [panel,setPanel]=useState<'layers'|'search'|null>(null),
- [details,setDetails]=useState(false),
- [about,setAbout]=useState(false),
- [query,setQuery]=useState(''),
- [chosen,setChosen]=useState<Concept|null>(null);
+ const [atlas,setAtlas]=useState<Atlas|null>(null);
+ const [state,setState]=useState(initial);
+ const [progress,setProgress]=useState(0);
+ const [error,setError]=useState('');
+ const [panel,setPanel]=useState<'layers'|'search'|null>(null);
+ const [details,setDetails]=useState(false);
+ const [about,setAbout]=useState(false);
+ const [query,setQuery]=useState('');
+ const [chosen,setChosen]=useState<Concept|null>(null);
 
  useEffect(()=>{
   const abort=new AbortController();
+
   setProgress(0);
   setError('');
   setAtlas(null);
@@ -51,27 +61,44 @@ export default function Home(){
 
  useEffect(()=>{
   const key=(e:KeyboardEvent)=>{
-   if(e.key==='/'&&!(e.target instanceof HTMLInputElement)&&!(e.target instanceof HTMLTextAreaElement)){
+   if(
+    e.key==='/'&&
+    !(e.target instanceof HTMLInputElement)&&
+    !(e.target instanceof HTMLTextAreaElement)
+   ){
     e.preventDefault();
     setPanel('search');
     setDetails(false);
    }
   };
+
   window.addEventListener('keydown',key);
   return()=>window.removeEventListener('keydown',key);
  },[]);
 
- const parts=useMemo(()=>new Map(atlas?.parts.map(p=>[p.id,p])),[atlas]);
+ const parts=useMemo(
+  ()=>new Map(atlas?.parts.map(p=>[p.id,p])),
+  [atlas]
+ );
 
  const counts=useMemo(
-  ()=>Object.fromEntries(SYSTEMS.map(s=>[s.id,atlas?.parts.filter(p=>p.system===s.id).length??0])),
+  ()=>Object.fromEntries(
+   SYSTEMS.map(s=>[
+    s.id,
+    atlas?.parts.filter(p=>p.system===s.id).length??0
+   ])
+  ),
   [atlas]
  );
 
  const activeSystems=SYSTEMS.filter(s=>counts[s.id]>0);
 
- const selectedParts=state.selected.map(id=>parts.get(id)).filter(p=>!!p);
+ const selectedParts=state.selected
+  .map(id=>parts.get(id))
+  .filter(p=>!!p);
+
  const selected=selectedParts[0];
+
  const system=SYSTEMS.find(s=>s.id===selected?.system);
 
  const visibleCount=atlas?.parts.filter(
@@ -80,46 +107,87 @@ export default function Home(){
    :state.visible.includes(p.system)||state.selected.includes(p.id)
  ).length??0;
 
+ // Recherche par nom anglais, nom français ou identifiant.
  const results=useMemo(()=>{
   if(!atlas)return[];
 
   const term=query.toLowerCase().trim();
 
   if(!term){
-   return ['heart','brain','liver','stomach','spleen','pancreas','urinary bladder','trachea']
-    .map(name=>atlas.concepts.find(c=>c.name.toLowerCase()===name))
+   return [
+    'heart',
+    'brain',
+    'liver',
+    'stomach',
+    'spleen',
+    'pancreas',
+    'urinary bladder',
+    'trachea'
+   ]
+    .map(name=>atlas.concepts.find(
+     c=>c.name.toLowerCase()===name
+    ))
     .filter((x):x is Concept=>!!x);
   }
 
   return atlas.concepts
-   .filter(c=>c.name.toLowerCase().includes(term)||c.id.toLowerCase().includes(term))
+   .filter(c=>
+    c.name.toLowerCase().includes(term)||
+    translateAnatomyName(c.name).toLowerCase().includes(term)||
+    c.id.toLowerCase().includes(term)
+   )
    .sort((a,b)=>a.name.length-b.name.length)
    .slice(0,80);
+
  },[atlas,query]);
 
  const choose=(c:Concept)=>{
   setChosen(c);
-  setState(s=>({...s,selected:c.elements,isolate:false,rotate:false}));
+
+  setState(s=>({
+   ...s,
+   selected:c.elements,
+   isolate:false,
+   rotate:false
+  }));
+
   setDetails(true);
   setPanel(null);
  };
 
  useEffect(()=>{
   if(!atlas)return;
-  return registerAtlasTools(atlas,c=>flushSync(()=>choose(c)));
+
+  return registerAtlasTools(
+   atlas,
+   c=>flushSync(()=>choose(c))
+  );
  },[atlas]);
 
  const choosePart=(id:string)=>{
   const p=parts.get(id);
   if(!p)return;
-  setChosen({id:p.conceptId,name:p.name,elements:[id]});
-  setState(s=>({...s,selected:[id],isolate:false,rotate:false}));
+
+  setChosen({
+   id:p.conceptId,
+   name:p.name,
+   elements:[id]
+  });
+
+  setState(s=>({
+   ...s,
+   selected:[id],
+   isolate:false,
+   rotate:false
+  }));
+
   setDetails(true);
   setPanel(null);
  };
 
  const toggle=(id:SystemId)=>{
   setDetails(false);
+
   setState(s=>({
    ...s,
    selected:[],
@@ -131,7 +199,12 @@ export default function Home(){
  };
 
  const reset=()=>{
-  setState(s=>({...initial,visible:DEFAULT_VISIBLE,reset:s.reset+1}));
+  setState(s=>({
+   ...initial,
+   visible:DEFAULT_VISIBLE,
+   reset:s.reset+1
+  }));
+
   setChosen(null);
   setDetails(false);
   setPanel(null);
@@ -147,7 +220,10 @@ export default function Home(){
   {atlas&&
    <AnatomyScene
     atlas={atlas}
-    state={{...state,inspectorOpen:details&&selectedParts.length>0}}
+    state={{
+     ...state,
+     inspectorOpen:details&&selectedParts.length>0
+    }}
     onSelect={choosePart}
     onProgress={n=>{
      setProgress(n);
@@ -160,17 +236,22 @@ export default function Home(){
   <div className="vignette"/>
 
   <header className="identity">
+
    <div className="eyebrow">
     <span className="status-dot"/>
     ATLAS ANATOMIQUE INTERACTIF
    </div>
 
-   <h1>Human Atlas<Badge variant="outline" className="edition">3D</Badge></h1>
+   <h1>
+    Human Atlas
+    <Badge variant="outline" className="edition">3D</Badge>
+   </h1>
 
    <div className="identity-meta">
     {atlas?atlas.parts.length.toLocaleString():'2 234'} structures modélisées
     <span>·</span> BodyParts3D
    </div>
+
   </header>
 
   <nav className="top-actions" aria-label="Panneaux d'exploration">
@@ -228,7 +309,12 @@ export default function Home(){
     <Button
      variant="ghost"
      aria-pressed={activeSystems.every(x=>state.visible.includes(x.id))}
-     onClick={()=>setState(s=>({...s,selected:[],isolate:false,visible:activeSystems.map(x=>x.id)}))}
+     onClick={()=>setState(s=>({
+      ...s,
+      selected:[],
+      isolate:false,
+      visible:activeSystems.map(x=>x.id)
+     }))}
     >
      Tout afficher
     </Button>
@@ -236,15 +322,36 @@ export default function Home(){
     <Button
      variant="ghost"
      aria-pressed={state.visible.length===1&&state.visible[0]==='skeletal'}
-     onClick={()=>setState(s=>({...s,selected:[],isolate:false,visible:['skeletal']}))}
+     onClick={()=>setState(s=>({
+      ...s,
+      selected:[],
+      isolate:false,
+      visible:['skeletal']
+     }))}
     >
      Squelette
     </Button>
 
     <Button
      variant="ghost"
-     aria-pressed={state.visible.length===6&&['cardiac','respiratory','digestive','urinary','endocrine','reproductive'].every(id=>state.visible.includes(id as SystemId))}
-     onClick={()=>setState(s=>({...s,selected:[],isolate:false,visible:['cardiac','respiratory','digestive','urinary','endocrine','reproductive']}))}
+     aria-pressed={
+      state.visible.length===6&&
+      ['cardiac','respiratory','digestive','urinary','endocrine','reproductive']
+       .every(id=>state.visible.includes(id as SystemId))
+     }
+     onClick={()=>setState(s=>({
+      ...s,
+      selected:[],
+      isolate:false,
+      visible:[
+       'cardiac',
+       'respiratory',
+       'digestive',
+       'urinary',
+       'endocrine',
+       'reproductive'
+      ]
+     }))}
     >
      Organes
     </Button>
@@ -263,9 +370,17 @@ export default function Home(){
        variant="ghost"
        className="system-name"
        title={`Afficher uniquement : ${s.name.toLowerCase()}`}
-       onClick={()=>setState(v=>({...v,visible:[s.id],isolate:false,selected:[]}))}
+       onClick={()=>setState(v=>({
+        ...v,
+        visible:[s.id],
+        isolate:false,
+        selected:[]
+       }))}
       >
-       <span className="system-dot" style={{background:s.color}}/>
+       <span
+        className="system-dot"
+        style={{background:s.color}}
+       />
        {s.name}
        <span className="system-count">{counts[s.id]}</span>
       </Button>
@@ -286,7 +401,12 @@ export default function Home(){
 
     <Button
      variant="ghost"
-     onClick={()=>setState(s=>({...s,visible:[],selected:[],isolate:false}))}
+     onClick={()=>setState(s=>({
+      ...s,
+      visible:[],
+      selected:[],
+      isolate:false
+     }))}
     >
      Tout masquer
     </Button>
@@ -295,7 +415,10 @@ export default function Home(){
   </section>
 
   {panel==='search'&&
-   <section className="search-panel glass" aria-label="Recherche anatomique">
+   <section
+    className="search-panel glass"
+    aria-label="Recherche anatomique"
+   >
 
     <div className="panel-heading">
      <span>Rechercher une structure</span>
@@ -318,7 +441,7 @@ export default function Home(){
      }}
      inputValue={query}
      onInputValueChange={setQuery}
-     itemToStringLabel={c=>c.name}
+     itemToStringLabel={c=>translateAnatomyName(c.name)}
      filter={null}
      open
      onOpenChange={open=>{
@@ -342,9 +465,14 @@ export default function Home(){
       <ComboboxList>
        {(c:Concept)=>
         <ComboboxItem key={c.id} value={c}>
-         <span className="search-result-name">{translateAnatomyName(c.name)}</span>
+         <span className="search-result-name">
+          {translateAnatomyName(c.name)}
+         </span>
+
          <span className="small-number">
-          {c.elements.length} {c.elements.length===1?'élément':'éléments'}
+          {c.elements.length}
+          {' '}
+          {c.elements.length===1?'élément':'éléments'}
          </span>
         </ComboboxItem>
        }
@@ -363,7 +491,10 @@ export default function Home(){
    </section>
   }
 
-  <nav className="view-controls glass" aria-label="Commandes de la caméra">
+  <nav
+   className="view-controls glass"
+   aria-label="Commandes de la caméra"
+  >
 
    {(['three-quarter','front','side','back'] as View[]).map((v,i)=>
     <Button
@@ -372,7 +503,12 @@ export default function Home(){
      className={state.view===v?'active':''}
      aria-pressed={state.view===v}
      disabled={state.explode>.8&&v!=='front'}
-     onClick={()=>setState(s=>({...s,view:v,reset:s.reset+1,rotate:false}))}
+     onClick={()=>setState(s=>({
+      ...s,
+      view:v,
+      reset:s.reset+1,
+      rotate:false
+     }))}
      title={`Vue ${['trois-quarts','avant','latérale','arrière'][i]}`}
      aria-label={`Vue ${['trois-quarts','avant','latérale','arrière'][i]}`}
     >
@@ -388,7 +524,10 @@ export default function Home(){
     aria-label={state.rotate?'Arrêter la rotation':'Faire tourner le corps'}
     title="Rotation automatique"
     className={state.rotate?'active':''}
-    onClick={()=>setState(s=>({...s,rotate:!s.rotate}))}
+    onClick={()=>setState(s=>({
+     ...s,
+     rotate:!s.rotate
+    }))}
    >
     {state.rotate?<Pause size={17}/>:<RotateCw size={18}/>}
    </Button>
@@ -406,15 +545,17 @@ export default function Home(){
 
   <div className="scene-caption">
    <span className="caption-line"/>
+
    <span>
     {state.isolate
-     ?(chosen?.name??'STRUCTURE SÉLECTIONNÉE')
+     ?(chosen?translateAnatomyName(chosen.name):'STRUCTURE SÉLECTIONNÉE')
      :state.explode>.95
       ?'INVENTAIRE ANATOMIQUE'
       :state.explode>.05
        ?'STRUCTURES SÉPARÉES'
        :'CORPS HUMAIN ADULTE · HOMME'}
    </span>
+
    <span className="caption-line"/>
   </div>
 
@@ -434,7 +575,10 @@ export default function Home(){
 
     <div className="explode-label">
      <label id="explode-label">Désarticuler l'anatomie</label>
-     <output>{Math.round(state.explode*100)}<span>%</span></output>
+     <output>
+      {Math.round(state.explode*100)}
+      <span>%</span>
+     </output>
     </div>
 
     <Slider
@@ -474,8 +618,10 @@ export default function Home(){
 
    <span>
     {state.explode>.8?'Glisser pour déplacer':'Glisser pour tourner'}
-    <b>·</b> Pincer pour zoomer
-    <b>·</b> Toucher pour examiner
+    <b>·</b>
+    Pincer pour zoomer
+    <b>·</b>
+    Toucher pour examiner
    </span>
 
    <Button
@@ -493,6 +639,7 @@ export default function Home(){
 
   {progress<100&&!error&&
    <div className="loading glass" role="status">
+
     <Activity size={18}/>
 
     <div>
@@ -506,13 +653,18 @@ export default function Home(){
       <i style={{width:`${progress}%`}}/>
      </div>
     </div>
+
    </div>
   }
 
   {error&&
    <div className="loading glass error" role="alert">
     <p>{error}</p>
-    <Button variant="ghost" onClick={()=>location.reload()}>
+
+    <Button
+     variant="ghost"
+     onClick={()=>location.reload()}
+    >
      Recharger l'atlas
     </Button>
    </div>
@@ -533,7 +685,10 @@ export default function Home(){
 
     <div className="detail-header">
 
-     <div className="detail-accent" style={{background:system?.color}}/>
+     <div
+      className="detail-accent"
+      style={{background:system?.color}}
+     />
 
      <div className="eyebrow">
       {system?.name??'ANATOMIE'}
@@ -544,15 +699,20 @@ export default function Home(){
       tabIndex={-1}
       className="structure-title"
      >
-      {chosen?.name}
+      {chosen?.name?translateAnatomyName(chosen.name):''}
      </SheetTitle>
 
     </div>
 
-    <div className="detail-scroll" key={`${chosen?.id}-${state.isolate}`}>
+    <div
+     className="detail-scroll"
+     key={`${chosen?.id}-${state.isolate}`}
+    >
 
      <SheetDescription className="structure-description">
-      {chosen&&selected?explanation(chosen.name,selected.system):''}
+      {chosen&&selected
+       ?explanation(chosen.name,selected.system)
+       :''}
      </SheetDescription>
 
      {chosen&&!EXPLANATIONS[chosen.name.toLowerCase()]&&
@@ -581,8 +741,12 @@ export default function Home(){
        <h3>Structures incluses</h3>
 
        {selectedParts.slice(0,50).map(p=>
-        <Button variant="ghost" key={p.id} onClick={()=>choosePart(p.id)}>
-         <span>{p.name}</span>
+        <Button
+         variant="ghost"
+         key={p.id}
+         onClick={()=>choosePart(p.id)}
+        >
+         <span>{translateAnatomyName(p.name)}</span>
          <ChevronRight size={14}/>
         </Button>
        )}
@@ -602,7 +766,8 @@ export default function Home(){
       target="_blank"
       rel="noreferrer"
      >
-      Consulter la source anatomique <ArrowUpRight size={14}/>
+      Consulter la source anatomique
+      <ArrowUpRight size={14}/>
      </a>
 
     </div>
@@ -611,10 +776,18 @@ export default function Home(){
 
      <Button
       className={`primary-action ${state.isolate?'active':''}`}
-      onClick={()=>setState(s=>({...s,isolate:!s.isolate,explode:0}))}
+      onClick={()=>setState(s=>({
+       ...s,
+       isolate:!s.isolate,
+       explode:0
+      }))}
      >
       <Focus size={18}/>
-      {state.isolate?'Afficher l’anatomie environnante':'Isoler cette structure'}
+
+      {state.isolate
+       ?'Afficher l’anatomie environnante'
+       :'Isoler cette structure'}
+
       <ChevronRight size={16}/>
      </Button>
 
@@ -622,7 +795,11 @@ export default function Home(){
       variant="ghost"
       className="secondary-action"
       onClick={()=>{
-       setState(s=>({...s,selected:[],isolate:false}));
+       setState(s=>({
+        ...s,
+        selected:[],
+        isolate:false
+       }));
        setDetails(false);
       }}
      >
@@ -635,11 +812,16 @@ export default function Home(){
 
   </Sheet>
 
-  <Sheet open={about} onOpenChange={setAbout}>
+  <Sheet
+   open={about}
+   onOpenChange={setAbout}
+  >
 
    <SheetContent className="about-sheet glass">
 
-    <div className="eyebrow">SOURCE ET PÉRIMÈTRE</div>
+    <div className="eyebrow">
+     SOURCE ET PÉRIMÈTRE
+    </div>
 
     <SheetTitle className="structure-title">
      Le corps humain, dévoilé.
@@ -677,7 +859,8 @@ export default function Home(){
       target="_blank"
       rel="noreferrer"
      >
-      Licence des données <ArrowUpRight size={14}/>
+      Licence des données
+      <ArrowUpRight size={14}/>
      </a>
 
      <a
@@ -685,7 +868,8 @@ export default function Home(){
       target="_blank"
       rel="noreferrer"
      >
-      Géométrie et métadonnées originales <ArrowUpRight size={14}/>
+      Géométrie et métadonnées originales
+      <ArrowUpRight size={14}/>
      </a>
 
      <a
@@ -693,7 +877,8 @@ export default function Home(){
       target="_blank"
       rel="noreferrer"
      >
-      Consulter la publication scientifique <ArrowUpRight size={14}/>
+      Consulter la publication scientifique
+      <ArrowUpRight size={14}/>
      </a>
 
     </div>
@@ -703,4 +888,7 @@ export default function Home(){
   </Sheet>
 
  </main>;
-                                }
+}
+
+
+
