@@ -342,7 +342,7 @@ export default function Home(){
       <ComboboxList>
        {(c:Concept)=>
         <ComboboxItem key={c.id} value={c}>
-         <span className="search-result-name">{c.name}</span>
+         <span className="search-result-name">{translateAnatomyName(c.name)}</span>
          <span className="small-number">
           {c.elements.length} {c.elements.length===1?'élément':'éléments'}
          </span>
